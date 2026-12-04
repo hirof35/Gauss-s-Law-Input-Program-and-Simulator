@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ガウスの法則（Gauss's Law）シミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- MathJax for clean mathematical formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .math-box {
+            font-family: 'Times New Roman', serif;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">ガウスの法則 シミュレーター</h1>
+                    <p class="text-xs text-slate-500">電束と対称性に基づく電場のインタラクティブ計算機</p>
+                </div>
+            </div>
+            <div class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-mono self-start sm:self-auto border border-slate-200">
+                ε₀ ≈ 8.8542 × 10⁻¹² F/m
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- モード切り替えタブ -->
+        <div class="mb-6">
+            <div class="border-b border-slate-200">
+                <nav class="-mb-px flex space-x-2 sm:space-x-6 overflow-x-auto" aria-label="Tabs">
+                    <button onclick="switchTab('flux')" id="tab-flux" class="tab-btn whitespace-nowrap py-3 px-4 border-b-2 font-medium text-sm transition-colors border-indigo-600 text-indigo-600">
+                        1. 基本：電束の計算 (Φ_E)
+                    </button>
+                    <button onclick="switchTab('sphere')" id="tab-sphere" class="tab-btn whitespace-nowrap py-3 px-4 border-b-2 font-medium text-sm transition-colors border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300">
+                        2. 球対称の電場 (点電荷・球殻)
+                    </button>
+                    <button onclick="switchTab('cylinder')" id="tab-cylinder" class="tab-btn whitespace-nowrap py-3 px-4 border-b-2 font-medium text-sm transition-colors border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300">
+                        3. 無限長円筒の電場 (直線電荷)
+                    </button>
+                    <button onclick="switchTab('plane')" id="tab-plane" class="tab-btn whitespace-nowrap py-3 px-4 border-b-2 font-medium text-sm transition-colors border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300">
+                        4. 無限平面の電場 (面電荷)
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- グリッドレイアウト（左：入力＆計算結果、右：ビジュアルキャンバス） -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- 左カラム：コントロールと計算結果 (7カラム) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- 数式解説カード -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <span id="formula-badge" class="text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            ガウスの法則（積分形）
+                        </span>
+                    </div>
+                    <div id="formula-display" class="py-3 px-4 bg-slate-50 rounded-lg border border-slate-100 text-center overflow-x-auto my-2 text-lg">
+                        $$\Phi_E = \oint \mathbf{E} \cdot d\mathbf{A} = \frac{Q}{\varepsilon_0}$$
+                    </div>
+                    <p id="formula-desc" class="text-sm text-slate-600 leading-relaxed mt-2">
+                        任意の閉曲面を貫く全電束 $\Phi_E$ は、その閉曲面の内部に含まれる総電荷 $Q$ を真空の誘電率 $\varepsilon_0$ で割った値に等しくなります。閉曲面の形状や大きさには依存しません。
+                    </p>
+                </div>
+
+                <!-- パラメータ入力カード -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-5">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                        </svg>
+                        パラメータ入力
+                    </h2>
+
+                    <!-- 入力フォーム：電荷 Q (flux, sphere で使用) -->
+                    <div id="input-group-q" class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="charge-val" class="block text-sm font-medium text-slate-700">
+                                閉曲面内部の総電荷 $Q$
+                            </label>
+                            <div class="flex gap-1">
+                                <button type="button" onclick="setChargePreset(1)" class="text-xs px-2 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded border border-rose-200 transition">+1 μC</button>
+                                <button type="button" onclick="setChargePreset(-1)" class="text-xs px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded border border-blue-200 transition">-1 μC</button>
+                                <button type="button" onclick="setChargePreset(0)" class="text-xs px-2 py-1 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded border border-slate-200 transition">0</button>
+                            </div>
+                        </div>
+                        <div class="flex rounded-lg shadow-sm">
+                            <input type="number" id="charge-val" value="1" step="any" oninput="calculate()"
+                                class="flex-1 min-w-0 block w-full px-3.5 py-2.5 rounded-l-lg border border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 text-slate-900 sm:text-sm font-mono"
+                                placeholder="例: 1.5">
+                            <select id="charge-unit" onchange="calculate()"
+                                class="inline-flex items-center px-3 py-2.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 text-slate-700 text-sm font-medium focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="1">C (クーロン)</option>
+                                <option value="1e-3">mC (ミリ)</option>
+                                <option value="1e-6" selected>μC (マイクロ)</option>
+                                <option value="1e-9">nC (ナノ)</option>
+                                <option value="1e-12">pC (ピコ)</option>
+                            </select>
+                        </div>
+                        <!-- スライダー補助 -->
+                        <div class="pt-1">
+                            <input type="range" id="charge-slider" min="-10" max="10" step="0.5" value="1" oninput="syncSliderToInput('charge')"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            <div class="flex justify-between text-[11px] text-slate-400 font-mono mt-1">
+                                <span>-10 (負電荷)</span>
+                                <span>0</span>
+                                <span>+10 (正電荷)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 入力フォーム：線電荷密度 λ (cylinder で使用) -->
+                    <div id="input-group-lambda" class="space-y-2 hidden">
+                        <label for="lambda-val" class="block text-sm font-medium text-slate-700">
+                            線電荷密度 $\lambda$（単位長さあたりの電荷）
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <input type="number" id="lambda-val" value="2" step="any" oninput="calculate()"
+                                class="flex-1 min-w-0 block w-full px-3.5 py-2.5 rounded-l-lg border border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 text-slate-900 sm:text-sm font-mono">
+                            <select id="lambda-unit" onchange="calculate()"
+                                class="inline-flex items-center px-3 py-2.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 text-slate-700 text-sm font-medium focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="1">C/m</option>
+                                <option value="1e-3">mC/m</option>
+                                <option value="1e-6" selected>μC/m</option>
+                                <option value="1e-9">nC/m</option>
+                            </select>
+                        </div>
+                        <div class="pt-1">
+                            <input type="range" id="lambda-slider" min="-10" max="10" step="0.5" value="2" oninput="syncSliderToInput('lambda')"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                        </div>
+                    </div>
+
+                    <!-- 入力フォーム：面電荷密度 σ (plane で使用) -->
+                    <div id="input-group-sigma" class="space-y-2 hidden">
+                        <label for="sigma-val" class="block text-sm font-medium text-slate-700">
+                            面電荷密度 $\sigma$（単位面積あたりの電荷）
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <input type="number" id="sigma-val" value="5" step="any" oninput="calculate()"
+                                class="flex-1 min-w-0 block w-full px-3.5 py-2.5 rounded-l-lg border border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 text-slate-900 sm:text-sm font-mono">
+                            <select id="sigma-unit" onchange="calculate()"
+                                class="inline-flex items-center px-3 py-2.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 text-slate-700 text-sm font-medium focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="1">C/m²</option>
+                                <option value="1e-3">mC/m²</option>
+                                <option value="1e-6" selected>μC/m²</option>
+                                <option value="1e-9">nC/m²</option>
+                            </select>
+                        </div>
+                        <div class="pt-1">
+                            <input type="range" id="sigma-slider" min="-10" max="10" step="0.5" value="5" oninput="syncSliderToInput('sigma')"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                        </div>
+                    </div>
+
+                    <!-- 入力フォーム：距離 r (sphere, cylinder で使用) -->
+                    <div id="input-group-r" class="space-y-2 hidden pt-2 border-t border-slate-100">
+                        <label for="radius-val" class="block text-sm font-medium text-slate-700">
+                            中心（または軸）からの距離 $r$ [m]
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <input type="number" id="radius-val" value="0.5" min="0.0001" step="0.1" oninput="calculate()"
+                                class="flex-1 min-w-0 block w-full px-3.5 py-2.5 rounded-l-lg border border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 text-slate-900 sm:text-sm font-mono">
+                            <span class="inline-flex items-center px-4 py-2.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 text-slate-600 text-sm font-medium">
+                                m (メートル)
+                            </span>
+                        </div>
+                        <div class="pt-1">
+                            <input type="range" id="radius-slider" min="0.1" max="5.0" step="0.1" value="0.5" oninput="syncSliderToInput('radius')"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600">
+                            <div class="flex justify-between text-[11px] text-slate-400 font-mono mt-1">
+                                <span>0.1 m (近い)</span>
+                                <span>2.5 m</span>
+                                <span>5.0 m (遠い)</span>
+                            </div>
+                        </div>
+                        <p id="radius-error" class="text-xs text-rose-600 hidden">※ 距離 r は 0 より大きい正の値を入力してください。</p>
+                    </div>
+                </div>
+
+                <!-- 計算結果カード -->
+                <div class="bg-slate-900 text-white rounded-xl shadow-md p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                        <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V4a2 2 0 00-2-2H6zm1 2a1 1 0 000 2h6a1 1 0 100-2H7zm6 7a1 1 0 011 1v3a1 1 0 11-2 0v-3a1 1 0 011-1zm-3 3a1 1 0 100 2h.01a1 1 0 100-2H10zm-4 1a1 1 0 011-1h.01a1 1 0 110 2H7a1 1 0 01-1-1zm1-4a1 1 0 100 2h.01a1 1 0 100-2H7zm2 1a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1zm4-4a1 1 0 100 2h.01a1 1 0 100-2H13zM9 9a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1zM7 8a1 1 0 000 2h.01a1 1 0 000-2H7z" clip-rule="evenodd" />
+                            </svg>
+                            計算結果
+                        </h2>
+                        <button onclick="copyResult()" id="copy-btn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-600 transition flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            <span>結果をコピー</span>
+                        </button>
+                    </div>
+
+                    <!-- 電束の結果表示（flux, sphere のとき表示） -->
+                    <div id="result-flux-box" class="bg-slate-800/80 rounded-lg p-4 border border-slate-700/80">
+                        <div class="text-xs text-slate-400 mb-1">閉曲面を貫く全電束 $\Phi_E$</div>
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span id="flux-exp" class="text-2xl sm:text-3xl font-bold font-mono text-indigo-400">1.1294 × 10⁵</span>
+                            <span class="text-sm text-slate-300 font-mono">N·m²/C (または V·m)</span>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-slate-700/60 flex justify-between items-center text-xs text-slate-400 font-mono">
+                            <span>通常表記:</span>
+                            <span id="flux-std" class="text-slate-200 truncate max-w-[220px] sm:max-w-xs">112,940.91</span>
+                        </div>
+                    </div>
+
+                    <!-- 電場の強さ E の結果表示（sphere, cylinder, plane のとき表示） -->
+                    <div id="result-efield-box" class="bg-slate-800/80 rounded-lg p-4 border border-emerald-500/30 hidden">
+                        <div class="text-xs text-emerald-400 mb-1 flex items-center gap-1.5">
+                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            指定位置における電場の強さ $E$
+                        </div>
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span id="efield-exp" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">3.5950 × 10⁴</span>
+                            <span class="text-sm text-slate-300 font-mono">N/C (または V/m)</span>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-slate-700/60 flex justify-between items-center text-xs text-slate-400 font-mono">
+                            <span>通常表記:</span>
+                            <span id="efield-std" class="text-slate-200 truncate max-w-[220px] sm:max-w-xs">35,950.21</span>
+                        </div>
+                        <div id="efield-direction" class="mt-2 text-xs text-slate-300 bg-slate-900/60 px-2.5 py-1.5 rounded">
+                            向き: 電荷から外側へ向かう方向（放射状）
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 右カラム：インタラクティブ視覚化キャンバス (5カラム) -->
+            <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                            <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" />
+                        </svg>
+                        電気力線とガウス面の視覚化
+                    </h2>
+                    <span id="canvas-status-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">
+                        正電荷 (+Q)
+                    </span>
+                </div>
+
+                <!-- キャンバスコンテナ -->
+                <div id="canvas-container" class="relative w-full aspect-square bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner">
+                    <canvas id="fieldCanvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- 凡例オーバーレイ -->
+                    <div class="absolute bottom-3 left-3 right-3 bg-slate-900/80 backdrop-blur-sm border border-slate-700/70 rounded-lg p-2.5 text-[11px] text-slate-300 flex flex-wrap justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-0.5 bg-amber-400 inline-block"></span>
+                            <span>電気力線 (密度 ∝ |E|)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full border border-dashed border-emerald-400 inline-block"></span>
+                            <span>ガウス閉曲面 (r)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視覚化の解説テキスト -->
+                <div class="mt-4 bg-slate-50 rounded-lg p-3.5 border border-slate-200/80 text-xs text-slate-600 space-y-1.5">
+                    <p class="font-semibold text-slate-700">💡 視覚化のポイント：</p>
+                    <ul id="visual-tips" class="list-disc list-inside space-y-1 text-slate-600">
+                        <li><span class="text-rose-600 font-medium">赤色</span>は正電荷（電気力線が湧き出す）、<span class="text-blue-600 font-medium">青色</span>は負電荷（吸い込まれる）を表します。</li>
+                        <li>電荷の絶対値が大きいほど、電気力線の本数（密度）が増え、粒子の移動速度が速くなります。</li>
+                        <li>緑の破線は仮想的な<strong>ガウス面</strong>を表しています。</li>
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+            電磁気学シミュレーター — ガウスの法則（Gauss's Law）学習・計算ツール
+        </div>
+    </footer>
+
+    <!-- メッセージ通知用トースト（alertの代替） -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none z-50 flex items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+        </svg>
+        <span id="toast-msg">クリップボードにコピーしました</span>
+    </div>
+
+    <script>
+        // 物理定数：真空の誘電率 ε0 [F/m]
+        const EPSILON_0 = 8.854187817e-12;
+        const PI = Math.PI;
+
+        // アプリケーション状態
+        let currentMode = 'flux'; // 'flux', 'sphere', 'cylinder', 'plane'
+        let simState = {
+            chargeC: 1e-6,      // 電荷 [C]
+            lambdaCm: 2e-6,     // 線電荷密度 [C/m]
+            sigmaCm2: 5e-6,     // 面電荷密度 [C/m^2]
+            radiusM: 0.5,       // 距離 r [m]
+            flux: 0,            // 電束 [N*m^2/C]
+            eField: 0           // 電場の強さ [N/C]
+        };
+
+        // タブ情報の設定データ
+        const modeConfig = {
+            flux: {
+                badge: 'ガウスの法則（基本・積分形）',
+                formula: '$$\\Phi_E = \\oint \\mathbf{E} \\cdot d\\mathbf{A} = \\frac{Q}{\\varepsilon_0}$$',
+                desc: '任意の閉曲面を貫く全電束 $\\Phi_E$ は、その閉曲面の内部に含まれる総電荷 $Q$ を真空の誘電率 $\\varepsilon_0$ で割った値に等しくなります。閉曲面の形や大きさに関係なく一定です。',
+                tips: [
+                    '電荷の大きさを変えると、閉曲面を貫く電気力線の総本数が変化します。',
+                    '閉曲面（緑の破線）の大きさを変えても、中を通過する電気力線の総数は変わりません。',
+                    '電荷が 0 のとき、正味の電束は 0 になります。'
+                ]
+            },
+            sphere: {
+                badge: '球対称の電場（点電荷・球殻の外側）',
+                formula: '$$E = \\frac{Q}{4\\pi\\varepsilon_0 r^2}$$',
+                desc: '点電荷または球対称に分布した電荷 $Q$ の外側（中心からの距離 $r$）に半径 $r$ の球面ガウス面をとると、電場の強さ $E$ は距離の2乗に反比例します（クーロンの法則と一致）。',
+                tips: [
+                    '距離 $r$（緑の破線）を大きくすると、ガウス面上の電気力線の密度が $1/r^2$ で急激に薄くなります。',
+                    '電場は中心から放射状（外側または内側）に一様に向かいます。'
+                ]
+            },
+            cylinder: {
+                badge: '無限長円筒の電場（直線電荷分布）',
+                formula: '$$E = \\frac{\\lambda}{2\\pi\\varepsilon_0 r}$$',
+                desc: '線電荷密度 $\\lambda$ [C/m] で一様に帯電した無限に長い直線（または円筒）から距離 $r$ の位置における電場です。円筒側面の面積が $2\\pi r L$ であるため、電場は距離 $r$ に反比例します。',
+                tips: [
+                    '中心の帯電した導線（断面図）から放射状に電気力線が広がります。',
+                    '球対称とは異なり、電場の減衰は距離の1乗（$1/r$）に反比例します。'
+                ]
+            },
+            plane: {
+                badge: '無限平面の電場（一様な面電荷分布）',
+                formula: '$$E = \\frac{\\sigma}{2\\varepsilon_0}$$',
+                desc: '面電荷密度 $\\sigma$ [C/m²] で一様に帯電した無限に広い平面が作る電場です。平面の両側に円柱状のガウス面をとることで導かれ、平面からの距離 $r$ に依存しない<strong>一様な電場</strong>になります。',
+                tips: [
+                    '電気力線は平面に対して垂直に、かつ平行に等間隔で伸びます。',
+                    '平面からどれだけ離れても電気力線の密度（電場の強さ）は変化しません。'
+                ]
+            }
+        };
+
+        // タブ切り替え処理
+        function switchTab(mode) {
+            currentMode = mode;
+
+            // タブボタンのスタイル更新
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'text-indigo-600');
+                btn.classList.add('border-transparent', 'text-slate-500');
+            });
+            const activeBtn = document.getElementById(`tab-${mode}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500');
+            activeBtn.classList.add('border-indigo-600', 'text-indigo-600');
+
+            // 数式・解説の更新
+            const cfg = modeConfig[mode];
+            document.getElementById('formula-badge').textContent = cfg.badge;
+            document.getElementById('formula-display').innerHTML = cfg.formula;
+            document.getElementById('formula-desc').innerHTML = cfg.desc;
+            
+            const tipsList = document.getElementById('visual-tips');
+            tipsList.innerHTML = cfg.tips.map(t => `<li>${t}</li>`).join('');
+
+            // MathJaxの再レンダリング
+            if (window.MathJax && MathJax.typesetPromise) {
+                MathJax.typesetPromise([
+                    document.getElementById('formula-display'),
+                    document.getElementById('formula-desc')
+                ]).catch(err => console.log('MathJax error:', err));
+            }
+
+            // 入力フォームの表示切り替え
+            const groupQ = document.getElementById('input-group-q');
+            const groupLambda = document.getElementById('input-group-lambda');
+            const groupSigma = document.getElementById('input-group-sigma');
+            const groupR = document.getElementById('input-group-r');
+
+            const resFlux = document.getElementById('result-flux-box');
+            const resEfield = document.getElementById('result-efield-box');
+
+            groupQ.classList.add('hidden');
+            groupLambda.classList.add('hidden');
+            groupSigma.classList.add('hidden');
+            groupR.classList.add('hidden');
+
+            if (mode === 'flux') {
+                groupQ.classList.remove('hidden');
+                resFlux.classList.remove('hidden');
+                resEfield.classList.add('hidden');
+            } else if (mode === 'sphere') {
+                groupQ.classList.remove('hidden');
+                groupR.classList.remove('hidden');
+                resFlux.classList.remove('hidden');
+                resEfield.classList.remove('hidden');
+            } else if (mode === 'cylinder') {
+                groupLambda.classList.remove('hidden');
+                groupR.classList.remove('hidden');
+                resFlux.classList.add('hidden');
+                resEfield.classList.remove('hidden');
+            } else if (mode === 'plane') {
+                groupSigma.classList.remove('hidden');
+                resFlux.classList.add('hidden');
+                resEfield.classList.remove('hidden');
+            }
+
+            calculate();
+        }
+
+        // プリセットボタン用
+        function setChargePreset(val) {
+            document.getElementById('charge-val').value = val;
+            document.getElementById('charge-unit').value = '1e-6';
+            document.getElementById('charge-slider').value = val;
+            calculate();
+        }
+
+        // スライダーと数値入力の同期
+        function syncSliderToInput(type) {
+            if (type === 'charge') {
+                document.getElementById('charge-val').value = document.getElementById('charge-slider').value;
+            } else if (type === 'lambda') {
+                document.getElementById('lambda-val').value = document.getElementById('lambda-slider').value;
+            } else if (type === 'sigma') {
+                document.getElementById('sigma-val').value = document.getElementById('sigma-slider').value;
+            } else if (type === 'radius') {
+                document.getElementById('radius-val').value = document.getElementById('radius-slider').value;
+            }
+            calculate();
+        }
+
+        // 数値フォーマット関数（指数表記と通常表記）
+        function formatScientific(num) {
+            if (num === 0) return '0';
+            if (!isFinite(num)) return '∞ (定義不可)';
+            const expStr = num.toExponential(4);
+            const [coeff, exponent] = expStr.split('e');
+            const expNum = parseInt(exponent, 10);
+            
+            // 上付き文字に変換
+            const superscripts = {
+                '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³',
+                '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'
+            };
+            const supExp = expNum.toString().split('').map(c => superscripts[c] || c).join('');
+            return `${coeff} × 10${supExp}`;
+        }
+
+        function formatStandard(num) {
+            if (num === 0) return '0';
+            if (!isFinite(num)) return '∞';
+            const absNum = Math.abs(num);
+            if (absNum >= 1e12 || (absNum > 0 && absNum < 1e-4)) {
+                return num.toExponential(6);
+            }
+            return num.toLocaleString('ja-JP', { maximumFractionDigits: 4 });
+        }
+
+        // メイン計算ロジック
+        function calculate() {
+            // 入力値の取得とスライダー位置の更新
+            const qVal = parseFloat(document.getElementById('charge-val').value) || 0;
+            const qUnit = parseFloat(document.getElementById('charge-unit').value);
+            simState.chargeC = qVal * qUnit;
+            if (Math.abs(qVal) <= 10) document.getElementById('charge-slider').value = qVal;
+
+            const lVal = parseFloat(document.getElementById('lambda-val').value) || 0;
+            const lUnit = parseFloat(document.getElementById('lambda-unit').value);
+            simState.lambdaCm = lVal * lUnit;
+            if (Math.abs(lVal) <= 10) document.getElementById('lambda-slider').value = lVal;
+
+            const sVal = parseFloat(document.getElementById('sigma-val').value) || 0;
+            const sUnit = parseFloat(document.getElementById('sigma-unit').value);
+            simState.sigmaCm2 = sVal * sUnit;
+            if (Math.abs(sVal) <= 10) document.getElementById('sigma-slider').value = sVal;
+
+            const rVal = parseFloat(document.getElementById('radius-val').value);
+            const rError = document.getElementById('radius-error');
+            if (isNaN(rVal) || rVal <= 0) {
+                rError.classList.remove('hidden');
+                simState.radiusM = 0;
+            } else {
+                rError.classList.add('hidden');
+                simState.radiusM = rVal;
+                if (rVal <= 5.0) document.getElementById('radius-slider').value = rVal;
+            }
+
+            // モード別の物理量計算
+            let activeSourceValue = 0; // 正負判定用
+
+            if (currentMode === 'flux') {
+                simState.flux = simState.chargeC / EPSILON_0;
+                activeSourceValue = simState.chargeC;
+            } else if (currentMode === 'sphere') {
+                simState.flux = simState.chargeC / EPSILON_0;
+                simState.eField = simState.radiusM > 0 
+                    ? simState.chargeC / (4 * PI * EPSILON_0 * Math.pow(simState.radiusM, 2))
+                    : Infinity;
+                activeSourceValue = simState.chargeC;
+            } else if (currentMode === 'cylinder') {
+                simState.eField = simState.radiusM > 0
+                    ? simState.lambdaCm / (2 * PI * EPSILON_0 * simState.radiusM)
+                    : Infinity;
+                activeSourceValue = simState.lambdaCm;
+            } else if (currentMode === 'plane') {
+                simState.eField = simState.sigmaCm2 / (2 * EPSILON_0);
+                activeSourceValue = simState.sigmaCm2;
+            }
+
+            // UIへの結果反映
+            document.getElementById('flux-exp').textContent = formatScientific(simState.flux);
+            document.getElementById('flux-std').textContent = formatStandard(simState.flux);
+
+            document.getElementById('efield-exp').textContent = formatScientific(simState.eField);
+            document.getElementById('efield-std').textContent = formatStandard(simState.eField);
+
+            // 電場の向きの説明とバッジ更新
+            const dirBox = document.getElementById('efield-direction');
+            const statusBadge = document.getElementById('canvas-status-badge');
+
+            if (activeSourceValue > 0) {
+                statusBadge.textContent = '正電荷 (+)';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+                dirBox.textContent = currentMode === 'plane' 
+                    ? '向き: 平面から垂直に遠ざかる方向（両側へ外側向き）'
+                    : '向き: 電荷（中心軸）から外側へ向かう放射状方向';
+            } else if (activeSourceValue < 0) {
+                statusBadge.textContent = '負電荷 (-)';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-700';
+                dirBox.textContent = currentMode === 'plane'
+                    ? '向き: 平面に向かって垂直に近づく方向（両側から内側向き）'
+                    : '向き: 電荷（中心軸）に向かって吸い込まれる放射状方向';
+            } else {
+                statusBadge.textContent = '中性 (0)';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+                dirBox.textContent = '向き: 電場なし（E = 0）';
+            }
+        }
+
+        // 結果のクリップボードコピー
+        function copyResult() {
+            let textToCopy = `[ガウスの法則シミュレーター計算結果]\n`;
+            if (currentMode === 'flux') {
+                textToCopy += `モード: 基本（電束）\n電荷 Q = ${simState.chargeC} C\n電束 Φ_E = ${simState.flux.toExponential(4)} N·m²/C`;
+            } else if (currentMode === 'sphere') {
+                textToCopy += `モード: 球対称の電場\n電荷 Q = ${simState.chargeC} C, 距離 r = ${simState.radiusM} m\n電束 Φ_E = ${simState.flux.toExponential(4)} N·m²/C\n電場 E = ${simState.eField.toExponential(4)} N/C`;
+            } else if (currentMode === 'cylinder') {
+                textToCopy += `モード: 無限長円筒の電場\n線電荷密度 λ = ${simState.lambdaCm} C/m, 距離 r = ${simState.radiusM} m\n電場 E = ${simState.eField.toExponential(4)} N/C`;
+            } else if (currentMode === 'plane') {
+                textToCopy += `モード: 無限平面の電場\n面電荷密度 σ = ${simState.sigmaCm2} C/m²\n電場 E = ${simState.eField.toExponential(4)} N/C`;
+            }
+
+            // iFrame環境でも確実に動作するexecCommandを使用
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('計算結果をクリップボードにコピーしました');
+            } catch (err) {
+                showToast('コピーに失敗しました');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // ==========================================
+        // Canvas インタラクティブ視覚化エンジン
+        // ==========================================
+        const canvas = document.getElementById('fieldCanvas');
+        const ctx = canvas.getContext('2d');
+        let animOffset = 0;
+
+        // 高DPIディスプレイ対応とレスポンシブリサイズ
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // 矢印の描画ヘルパー
+        function drawArrowHead(ctx, x, y, angle, size, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-size, -size * 0.55);
+            ctx.lineTo(-size, size * 0.55);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // アニメーションループ
+        function renderLoop() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // 背景クリア
+            ctx.fillStyle = '#020617'; // slate-950
+            ctx.fillRect(0, 0, w, h);
+
+            // グリッド線の描画（控えめ）
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+            ctx.lineWidth = 1;
+            const gridSize = 25;
+            for (let x = cx % gridSize; x < w; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = cy % gridSize; y < h; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            // 現在のモードに応じたソース値と強度ランクの算出
+            let sourceVal = 0;
+            let rawInputMag = 0;
+            if (currentMode === 'flux' || currentMode === 'sphere') {
+                sourceVal = simState.chargeC;
+                rawInputMag = Math.abs(parseFloat(document.getElementById('charge-val').value) || 0);
+            } else if (currentMode === 'cylinder') {
+                sourceVal = simState.lambdaCm;
+                rawInputMag = Math.abs(parseFloat(document.getElementById('lambda-val').value) || 0);
+            } else if (currentMode === 'plane') {
+                sourceVal = simState.sigmaCm2;
+                rawInputMag = Math.abs(parseFloat(document.getElementById('sigma-val').value) || 0);
+            }
+
+            const sign = Math.sign(sourceVal);
+            // 電気力線の本数（入力値に応じて 4本〜24本 の間で動的に変化）
+            const numLines = sign === 0 ? 0 : Math.min(24, Math.max(4, Math.round(rawInputMag * 2.5) + 4));
+            // アニメーション速度
+            const speed = sign === 0 ? 0 : Math.min(2.5, 0.4 + rawInputMag * 0.12);
+            animOffset = (animOffset + speed * sign) % 30;
+            if (animOffset < 0) animOffset += 30;
+
+            const lineColor = sign > 0 ? 'rgba(251, 191, 36, 0.75)' : 'rgba(56, 189, 248, 0.75)';
+            const arrowColor = sign > 0 ? '#fbbf24' : '#38bdf8';
+
+            // ------------------------------------------------
+            // モード別描画分岐
+            // ------------------------------------------------
+            if (currentMode === 'plane') {
+                // === 無限平面モード（縦向きの帯電シート断面） ===
+                const lineCountPlane = sign === 0 ? 0 : Math.min(15, Math.max(3, Math.round(rawInputMag * 1.5) + 3));
+                const spacing = (h - 60) / (lineCountPlane + 1);
+
+                // 電気力線（左右に水平に伸びる）
+                for (let i = 1; i <= lineCountPlane; i++) {
+                    const y = 30 + i * spacing;
+                    
+                    // 左側と右側の線
+                    ctx.strokeStyle = lineColor;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(15, y);
+                    ctx.lineTo(w - 15, y);
+                    ctx.stroke();
+
+                    // 動く矢印粒子（右側）
+                    for (let x = cx + 20 + animOffset; x < w - 20; x += 30) {
+                        drawArrowHead(ctx, x, y, sign > 0 ? 0 : PI, 6, arrowColor);
+                    }
+                    // 動く矢印粒子（左側）
+                    for (let x = cx - 20 - animOffset; x > 20; x -= 30) {
+                        drawArrowHead(ctx, x, y, sign > 0 ? PI : 0, 6, arrowColor);
+                    }
+                }
+
+                // ガウス面（円筒の断面＝長方形の破線）
+                const boxW = Math.min(w * 0.55, 180);
+                const boxH = h * 0.52;
+                ctx.save();
+                ctx.strokeStyle = '#34d399'; // emerald-400
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.06)';
+                ctx.fillRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
+                ctx.restore();
+
+                // 中央の帯電平面
+                ctx.save();
+                ctx.strokeStyle = sign > 0 ? '#f43f5e' : (sign < 0 ? '#3b82f6' : '#94a3b8');
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(cx, 20);
+                ctx.lineTo(cx, h - 20);
+                ctx.stroke();
+
+                // 平面上の電荷記号
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const symbol = sign > 0 ? '+' : (sign < 0 ? '−' : '0');
+                for (let y = 40; y <= h - 40; y += 35) {
+                    ctx.fillText(symbol, cx, y);
+                }
+                ctx.restore();
+
+            } else {
+                // === 放射状モード（flux, sphere, cylinder） ===
+                const maxR = Math.min(w, h) * 0.45;
+
+                // 電気力線の描画
+                for (let i = 0; i < numLines; i++) {
+                    const angle = (i * 2 * PI) / numLines;
+                    const endX = cx + Math.cos(angle) * maxR;
+                    const endY = cy + Math.sin(angle) * maxR;
+
+                    ctx.strokeStyle = lineColor;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(endX, endY);
+                    ctx.stroke();
+
+                    // 線上を移動する矢印
+                    for (let dist = 28 + animOffset; dist < maxR - 8; dist += 30) {
+                        const ax = cx + Math.cos(angle) * dist;
+                        const ay = cy + Math.sin(angle) * dist;
+                        const arrowAngle = sign > 0 ? angle : angle + PI;
+                        drawArrowHead(ctx, ax, ay, arrowAngle, 6, arrowColor);
+                    }
+                }
+
+                // ガウス面（円形の破線）
+                // fluxモードは固定サイズ、sphere/cylinderは距離 r に応じて半径が変化
+                let gaussRadius = maxR * 0.62;
+                if (currentMode === 'sphere' || currentMode === 'cylinder') {
+                    const clampedR = Math.max(0.1, Math.min(5.0, simState.radiusM || 0.5));
+                    // 0.1m -> 38px, 5.0m -> maxR * 0.92 にマッピング
+                    gaussRadius = 38 + ((clampedR - 0.1) / 4.9) * (maxR * 0.92 - 38);
+                }
+
+                ctx.save();
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, gaussRadius, 0, 2 * PI);
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.06)';
+                ctx.fill();
+
+                // 半径 r のインジケーター（sphere / cylinder 時）
+                if (currentMode === 'sphere' || currentMode === 'cylinder') {
+                    ctx.setLineDash([]);
+                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx + gaussRadius, cy);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#34d399';
+                    ctx.font = '11px monospace';
+                    ctx.fillText(`r=${simState.radiusM}m`, cx + gaussRadius / 2 - 18, cy - 6);
+                }
+                ctx.restore();
+
+                // 中心電荷（または円筒断面）の描画
+                const coreRadius = currentMode === 'cylinder' ? 14 : 18;
+                ctx.save();
+                
+                // 発光エフェクト
+                if (sign !== 0) {
+                    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreRadius * 1.8);
+                    grad.addColorStop(0, sign > 0 ? 'rgba(244, 63, 94, 0.8)' : 'rgba(59, 130, 246, 0.8)');
+                    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, coreRadius * 1.8, 0, 2 * PI);
+                    ctx.fill();
+                }
+
+                // コア本体
+                ctx.fillStyle = sign > 0 ? '#e11d48' : (sign < 0 ? '#2563eb' : '#475569');
+                ctx.beginPath();
+                ctx.arc(cx, cy, coreRadius, 0, 2 * PI);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // 符号テキスト
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const label = sign > 0 ? '+Q' : (sign < 0 ? '-Q' : '0');
+                ctx.fillText(currentMode === 'cylinder' ? (sign > 0 ? '+λ' : (sign < 0 ? '-λ' : '0')) : label, cx, cy);
+                ctx.restore();
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        // 初期化実行
+        window.onload = function() {
+            resizeCanvas();
+            switchTab('flux');
+            renderLoop();
+        };
+    </script>
+</body>
+</html>
